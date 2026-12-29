@@ -158,7 +158,7 @@ export class PhotoRepository {
    * @returns 原图宽高(像素)。
    */
   async getImageSize(uri: string): Promise<image.Size> {
-    const file: fs.File = fs.openSync(uri, fs.OpenMode.READ_ONLY);
+    const file: fs.File = await fs.open(uri, fs.OpenMode.READ_ONLY);
     let source: image.ImageSource | undefined;
     try {
       source = image.createImageSource(file.fd);
@@ -168,10 +168,7 @@ export class PhotoRepository {
       const info: image.ImageInfo = await source.getImageInfo();
       return info.size;
     } finally {
-      if (source) {
-        source.release();
-      }
-      fs.closeSync(file.fd);
+      await this.closeImageSource(source, file);
     }
   }
 
@@ -185,7 +182,7 @@ export class PhotoRepository {
   async decodeRegion(
     uri: string, x: number, y: number, w: number, h: number, outW?: number, outH?: number
   ): Promise<image.PixelMap> {
-    const file: fs.File = fs.openSync(uri, fs.OpenMode.READ_ONLY);
+    const file: fs.File = await fs.open(uri, fs.OpenMode.READ_ONLY);
     let source: image.ImageSource | undefined;
     try {
       source = image.createImageSource(file.fd);
@@ -202,10 +199,19 @@ export class PhotoRepository {
       }
       return await source.createPixelMap(options);
     } finally {
+      await this.closeImageSource(source, file);
+    }
+  }
+
+  private async closeImageSource(source: image.ImageSource | undefined, file: fs.File): Promise<void> {
+    try {
       if (source) {
-        source.release();
+        await source.release();
       }
-      fs.closeSync(file.fd);
+    } catch (e) {
+      Logger.warn(PhotoRepository.TAG, 'release image source failed');
+    } finally {
+      await fs.close(file.fd);
     }
   }
 
