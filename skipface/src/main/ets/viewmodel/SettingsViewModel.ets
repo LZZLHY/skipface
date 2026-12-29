@@ -116,16 +116,19 @@ export class SettingsViewModel {
     const dir: string = `${ctx.filesDir}/fonts`;
     const dest: string = `${dir}/font_${Date.now()}${ext}`;
     try {
-      if (!fs.accessSync(dir)) {
-        fs.mkdirSync(dir);
+      if (!(await fs.access(dir))) {
+        await fs.mkdir(dir);
       }
-      const srcFile: fs.File = fs.openSync(srcUri, fs.OpenMode.READ_ONLY);
-      const dstFile: fs.File = fs.openSync(dest, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE);
+      const srcFile: fs.File = await fs.open(srcUri, fs.OpenMode.READ_ONLY);
       try {
-        fs.copyFileSync(srcFile.fd, dstFile.fd);
+        const dstFile: fs.File = await fs.open(dest, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE);
+        try {
+          await fs.copyFile(srcFile.fd, dstFile.fd);
+        } finally {
+          await fs.close(dstFile.fd);
+        }
       } finally {
-        fs.closeSync(srcFile.fd);
-        fs.closeSync(dstFile.fd);
+        await fs.close(srcFile.fd);
       }
     } catch (e) {
       Logger.error(SettingsViewModel.TAG, 'copy font failed', e as Error);
